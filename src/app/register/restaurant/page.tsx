@@ -18,6 +18,8 @@ interface DaySchedule {
   slots: TimeSlot[];
 }
 
+
+
 type WeeklySchedule = Record<string, DaySchedule>;
 
 interface CityItem {
