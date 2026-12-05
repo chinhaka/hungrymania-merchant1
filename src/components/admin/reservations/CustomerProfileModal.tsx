@@ -10,6 +10,7 @@ import {
 interface CustomerProfileModalProps {
   reservation: TableReservationRecord | null;
   canEdit: boolean;
+  canUnlockTerminalStatus?: boolean;
   onClose: () => void;
   onStatusChange: (
     rec: TableReservationRecord,
