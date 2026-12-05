@@ -35,27 +35,21 @@ export default function SiteHeader({ showHowItWorks = false }: SiteHeaderProps) 
 
   return (
     <>
-      <header className="bg-white border-b border-slate-200 sticky top-0 z-30">
+      <header className="bg-white border-b border-amber-500/20 sticky top-0 z-30 shadow-2xs">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
-          <Link href="/" className="flex items-center gap-2.5">
-            <span className="w-9 h-9 rounded-xl bg-[#1B873D] text-white font-extrabold text-sm flex items-center justify-center shadow-2xs">
-              HM
-            </span>
-            <div>
-              <span className="text-base font-extrabold tracking-tight text-slate-900">
-                HungryMania
-              </span>
-              <span className="block text-[10px] font-semibold text-slate-500 -mt-0.5">
-                Discover • Pickup • Reserve
-              </span>
-            </div>
+          <Link href="/" className="flex items-center shrink-0">
+            <img
+              src="/images/hungrymania-logo.webp"
+              alt="HungryMania"
+              className="h-9 sm:h-10 w-auto object-contain"
+            />
           </Link>
 
           <nav className="flex items-center gap-2.5 sm:gap-3">
             {showHowItWorks && (
               <Link
                 href="/#how-it-works"
-                className="hidden sm:inline-block text-xs font-bold text-slate-600 hover:text-[#1B873D] px-2.5 py-1.5 transition"
+                className="hidden sm:inline-block text-xs font-bold text-slate-700 hover:text-[#0F7626] px-2.5 py-1.5 transition"
               >
                 How It Works
               </Link>
@@ -64,7 +58,7 @@ export default function SiteHeader({ showHowItWorks = false }: SiteHeaderProps) 
             {hasToken ? (
               <Link
                 href="/admin"
-                className="px-4 py-2 rounded-xl bg-[#1B873D] hover:bg-[#146C30] text-white text-xs font-bold transition shadow-2xs"
+                className="px-4 py-2 rounded-xl bg-[#0F7626] hover:bg-[#0B5A1C] text-white text-xs font-bold transition shadow-2xs"
               >
                 {userName ? `Dashboard (${userName})` : 'Go to Dashboard'}
               </Link>
@@ -73,13 +67,13 @@ export default function SiteHeader({ showHowItWorks = false }: SiteHeaderProps) 
                 <button
                   type="button"
                   onClick={() => setLoginOpen(true)}
-                  className="px-4 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-100 text-slate-800 text-xs font-bold transition cursor-pointer"
+                  className="px-4 py-2 rounded-xl border border-[#F59E0B] bg-amber-50/70 hover:bg-amber-100/80 text-[#0F7626] text-xs font-bold transition cursor-pointer"
                 >
                   Login
                 </button>
                 <Link
                   href="/register/restaurant"
-                  className="px-4 py-2 rounded-xl bg-[#1B873D] hover:bg-[#146C30] text-white text-xs font-bold transition shadow-2xs"
+                  className="px-4 py-2 rounded-xl bg-[#0F7626] hover:bg-[#0B5A1C] text-white text-xs font-bold transition shadow-2xs"
                 >
                   Register
                 </Link>

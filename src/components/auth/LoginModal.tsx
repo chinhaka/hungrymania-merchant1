@@ -5,8 +5,42 @@ import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { AuthUser, setAuthSession } from '@/lib/auth';
 
-const API_URL =
-  process.env.NEXT_PUBLIC_API_URL || 'http://localhost/hungrymenia-api/public/api';
+const API_URL = process.env.NEXT_PUBLIC_API_URL;
+
+const MERCHANT_SESSION_KEY = 'hungrymenia_merchant_session';
+
+interface MerchantUserPayload {
+  id: number | string;
+  name: string;
+  email: string;
+  role_id: number;
+  role_name?: string | null;
+  scope?: 'chain' | 'branch' | string;
+  restaurant_id?: number | string | null;
+  branch_id?: number | string | null;
+  restaurant_name?: string | null;
+  branch_name?: string | null;
+  city?: string | null;
+}
+
+interface MerchantLoginPayload {
+  token?: string;
+  access_token?: string;
+  scope?: 'chain' | 'branch' | string;
+  role_name?: string | null;
+  restaurant_id?: number | string | null;
+  branch_id?: number | string | null;
+  restaurant_name?: string | null;
+  branch_name?: string | null;
+  city?: string | null;
+  user?: MerchantUserPayload | null;
+}
+
+interface MerchantLoginResponse extends MerchantLoginPayload {
+  status?: boolean;
+  message?: string;
+  data?: MerchantLoginPayload;
+}
 
 interface LoginModalProps {
   isOpen: boolean;
@@ -51,26 +85,111 @@ export default function LoginModal({
         body: JSON.stringify({ email, password }),
       });
 
-      const data = await res.json();
+      const data: MerchantLoginResponse = await res.json();
       if (!res.ok || !data.status) {
         throw new Error(data.message || 'Invalid email or password.');
       }
 
       const token: string | undefined =
         data.token || data.access_token || data.data?.token;
-      const resolvedUser: AuthUser | null =
-        data.user ?? data.data?.user ?? null;
+      const rawUser = data.user ?? data.data?.user ?? null;
 
       if (!token) {
         throw new Error('Authentication token missing from server response.');
       }
 
-      setAuthSession(token, resolvedUser);
+      const numericRoleId = Number(rawUser?.role_id ?? 0);
+      const resolvedScope =
+        data.scope ||
+        data.data?.scope ||
+        rawUser?.scope ||
+        (numericRoleId > 0 && numericRoleId < 50 ? 'chain' : 'branch');
+
+      const resolvedRestaurantName =
+        data.restaurant_name ||
+        data.data?.restaurant_name ||
+        rawUser?.restaurant_name ||
+        data.branch_name ||
+        data.data?.branch_name ||
+        rawUser?.branch_name ||
+        null;
+
+      const resolvedBranchName =
+        data.branch_name ||
+        data.data?.branch_name ||
+        rawUser?.branch_name ||
+        null;
+
+      const resolvedCity =
+        data.city ||
+        data.data?.city ||
+        rawUser?.city ||
+        null;
+
+      const resolvedRoleName =
+        data.role_name ||
+        data.data?.role_name ||
+        rawUser?.role_name ||
+        null;
+
+      const authUser: AuthUser | null = rawUser
+        ? ({
+            ...rawUser,
+            role_id: numericRoleId || rawUser.role_id,
+            restaurant_id:
+              data.restaurant_id ??
+              data.data?.restaurant_id ??
+              rawUser.restaurant_id ??
+              null,
+            branch_id:
+              data.branch_id ??
+              data.data?.branch_id ??
+              rawUser.branch_id ??
+              null,
+          } as AuthUser)
+        : null;
+
+      setAuthSession(token, authUser);
+
+      if (typeof window !== 'undefined') {
+        localStorage.setItem(
+          MERCHANT_SESSION_KEY,
+          JSON.stringify({
+            scope: resolvedScope,
+            role_id: numericRoleId || null,
+            role_name: resolvedRoleName,
+            restaurant_id:
+              data.restaurant_id ??
+              data.data?.restaurant_id ??
+              rawUser?.restaurant_id ??
+              null,
+            branch_id:
+              data.branch_id ??
+              data.data?.branch_id ??
+              rawUser?.branch_id ??
+              null,
+            restaurant_name: resolvedRestaurantName,
+            branch_name: resolvedBranchName,
+            city: resolvedCity,
+            user: rawUser
+              ? {
+                  ...rawUser,
+                  role_name: resolvedRoleName,
+                  restaurant_name: resolvedRestaurantName,
+                  branch_name: resolvedBranchName,
+                  city: resolvedCity,
+                }
+              : null,
+            logged_in_at: new Date().toISOString(),
+          })
+        );
+      }
+
       setPassword('');
       onClose();
 
       if (onSuccess) {
-        onSuccess(resolvedUser);
+        onSuccess(authUser);
       } else {
         router.push('/admin');
         router.refresh();
@@ -94,7 +213,7 @@ export default function LoginModal({
         className="w-full max-w-md bg-white rounded-3xl shadow-2xl border border-slate-200 overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="bg-gradient-to-r from-[#146C30] to-[#1B873D] px-6 py-5 text-white flex items-center justify-between">
+        <div className="bg-gradient-to-r from-[#0F7626] to-[#1B873D] px-6 py-5 text-white flex items-center justify-between">
           <div>
             <h2 id="login-modal-title" className="text-lg font-extrabold">
               Sign In to HungryMania
@@ -152,7 +271,7 @@ export default function LoginModal({
           <button
             type="submit"
             disabled={submitting}
-            className="w-full py-3 px-4 rounded-xl bg-[#1B873D] hover:bg-[#146C30] text-white text-xs font-extrabold transition shadow-sm disabled:opacity-50 cursor-pointer"
+            className="w-full py-3 px-4 rounded-xl bg-[#0F7626] hover:bg-[#0B5A1C] text-white text-xs font-extrabold transition shadow-sm disabled:opacity-50 cursor-pointer"
           >
             {submitting ? 'Signing in...' : 'Login to Dashboard'}
           </button>
@@ -162,7 +281,7 @@ export default function LoginModal({
             <Link
               href="/register/restaurant"
               onClick={onClose}
-              className="font-extrabold text-[#1B873D] hover:underline"
+              className="font-extrabold text-[#0F7626] hover:underline"
             >
               Register Here &rarr;
             </Link>
