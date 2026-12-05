@@ -12,6 +12,19 @@ import ConfirmDialog, {
 const API_URL =
   process.env.NEXT_PUBLIC_API_URL || 'https://admin.hungrymania.com/api/v1/merchant';
 
+const DIETARY_OPTION_CHOICES = [
+  { key: 'vegetarian', label: 'Vegetarian' },
+  { key: 'dairy_free', label: 'Dairy Free' },
+  { key: 'halal', label: 'Halal' },
+  { key: 'vegan', label: 'Vegan' },
+  { key: 'gluten_free', label: 'Gluten Free' },
+  { key: 'keto_low_carb', label: 'Keto / Low Carb' },
+] as const;
+
+const DIETARY_LABEL_MAP = new Map<string, string>(
+  DIETARY_OPTION_CHOICES.map((d) => [d.key, d.label])
+);
+
 function formatLkr(value: string | number | null | undefined): string {
   const num = Number(value ?? 0);
   if (Number.isNaN(num)) return 'Rs. 0.00';
@@ -34,6 +47,7 @@ interface MenuCategory {
   name: string;
   description?: string | null;
   dietary_type: 'veg' | 'non_veg' | 'both';
+  dietary_options?: string[] | null;
   banner_image?: string | null;
   sort_order?: number;
   is_active?: boolean | number;
@@ -60,11 +74,16 @@ interface MenuItemRecord {
   restaurant_id: number | string;
   restaurant_branch_id?: number | string | null;
   menu_category_id?: number | string | null;
+  menu_category_ids?: Array<number | string>;
   source_chain_menu_item_id?: number | string | null;
   name: string;
   description?: string | null;
   item_type: 'single' | 'combo';
   dietary_type: 'veg' | 'non_veg';
+  dietary_options?: string[] | null;
+  breakfast?: boolean | number;
+  lunch?: boolean | number;
+  dinner?: boolean | number;
   price: string | number;
   compare_at_price?: string | number | null;
   image?: string | null;
@@ -74,6 +93,24 @@ interface MenuItemRecord {
   combo_items?: ComboComponentLink[];
   addon_ids?: number[];
   addons?: MenuAddonRecord[];
+}
+
+function getItemCategoryIds(item: MenuItemRecord): string[] {
+  if (Array.isArray(item.menu_category_ids) && item.menu_category_ids.length > 0) {
+    return item.menu_category_ids.map((id) => String(id));
+  }
+  if (item.menu_category_id != null && String(item.menu_category_id) !== '') {
+    return [String(item.menu_category_id)];
+  }
+  return [];
+}
+
+function getMealTimes(item: MenuItemRecord): string[] {
+  const times: string[] = [];
+  if (Boolean(item.breakfast)) times.push('Breakfast');
+  if (Boolean(item.lunch)) times.push('Lunch');
+  if (Boolean(item.dinner)) times.push('Dinner');
+  return times;
 }
 
 export default function MenusClient() {
@@ -107,6 +144,7 @@ export default function MenusClient() {
   const [catName, setCatName] = useState('');
   const [catDesc, setCatDesc] = useState('');
   const [catDietary, setCatDietary] = useState<'veg' | 'non_veg' | 'both'>('both');
+  const [catDietaryOptions, setCatDietaryOptions] = useState<string[]>([]);
   const [catSort, setCatSort] = useState('0');
   const [catActive, setCatActive] = useState(true);
   const [catBannerFile, setCatBannerFile] = useState<File | null>(null);
@@ -116,9 +154,13 @@ export default function MenusClient() {
   const [editingItem, setEditingItem] = useState<MenuItemRecord | null>(null);
   const [itemName, setItemName] = useState('');
   const [itemDesc, setItemDesc] = useState('');
-  const [itemCategoryId, setItemCategoryId] = useState<string>('');
+  const [itemCategoryIds, setItemCategoryIds] = useState<string[]>([]);
   const [itemType, setItemType] = useState<'single' | 'combo'>('single');
   const [itemDietary, setItemDietary] = useState<'veg' | 'non_veg'>('veg');
+  const [itemDietaryOptions, setItemDietaryOptions] = useState<string[]>([]);
+  const [itemBreakfast, setItemBreakfast] = useState<boolean>(false);
+  const [itemLunch, setItemLunch] = useState<boolean>(false);
+  const [itemDinner, setItemDinner] = useState<boolean>(false);
   const [itemPrice, setItemPrice] = useState('');
   const [itemAvailable, setItemAvailable] = useState(true);
   const [itemImageFile, setItemImageFile] = useState<File | null>(null);
@@ -215,12 +257,33 @@ export default function MenusClient() {
     return map;
   }, [addons]);
 
+  const clonedChainCategoryIds = useMemo(() => {
+    const set = new Set<string>();
+    categories.forEach((c) => {
+      if (c.source_chain_category_id != null && String(c.source_chain_category_id) !== '') {
+        set.add(String(c.source_chain_category_id));
+      }
+    });
+    return set;
+  }, [categories]);
+
+  const clonedChainItemIds = useMemo(() => {
+    const set = new Set<string>();
+    items.forEach((i) => {
+      if (i.source_chain_menu_item_id != null && String(i.source_chain_menu_item_id) !== '') {
+        set.add(String(i.source_chain_menu_item_id));
+      }
+    });
+    return set;
+  }, [items]);
+
   const filteredItems = useMemo(() => {
     return items.filter((item) => {
       if (activeTab === 'combos' && item.item_type !== 'combo') return false;
       if (activeTab === 'items' && item.item_type === 'combo') return false;
-      if (categoryFilter !== 'all' && String(item.menu_category_id ?? '') !== categoryFilter) {
-        return false;
+      if (categoryFilter !== 'all') {
+        const itemCats = getItemCategoryIds(item);
+        if (!itemCats.includes(categoryFilter)) return false;
       }
       if (dietaryFilter !== 'all' && item.dietary_type !== dietaryFilter) {
         return false;
@@ -229,12 +292,31 @@ export default function MenusClient() {
     });
   }, [items, activeTab, categoryFilter, dietaryFilter]);
 
+  function toggleDietaryOption(
+    current: string[],
+    setter: React.Dispatch<React.SetStateAction<string[]>>,
+    key: string
+  ) {
+    setter(
+      current.includes(key) ? current.filter((item) => item !== key) : [...current, key]
+    );
+  }
+
+  function toggleCategorySelection(catIdStr: string) {
+    setItemCategoryIds((prev) =>
+      prev.includes(catIdStr)
+        ? prev.filter((id) => id !== catIdStr)
+        : [...prev, catIdStr]
+    );
+  }
+
   function openCategoryModal(cat?: MenuCategory) {
     setModalError(null);
     setEditingCat(cat || null);
     setCatName(cat?.name || '');
     setCatDesc(cat?.description || '');
     setCatDietary(cat?.dietary_type || 'both');
+    setCatDietaryOptions(Array.isArray(cat?.dietary_options) ? cat.dietary_options : []);
     setCatSort(String(cat?.sort_order ?? 0));
     setCatActive(cat ? Boolean(cat.is_active) : true);
     setCatBannerFile(null);
@@ -256,6 +338,7 @@ export default function MenusClient() {
       fd.append('name', catName);
       fd.append('description', catDesc);
       fd.append('dietary_type', catDietary);
+      fd.append('dietary_options', JSON.stringify(catDietaryOptions));
       fd.append('sort_order', catSort);
       fd.append('is_active', catActive ? '1' : '0');
       if (selectedBranchId) fd.append('branch_id', selectedBranchId);
@@ -346,19 +429,27 @@ export default function MenusClient() {
 
   function openItemModal(forcedType?: 'single' | 'combo', existing?: MenuItemRecord) {
     const resolvedType = existing?.item_type || forcedType || 'single';
+    const existingCatIds = existing ? getItemCategoryIds(existing) : [];
+
     setModalError(null);
     setEditingItem(existing || null);
     setItemName(existing?.name || '');
     setItemDesc(existing?.description || '');
-    setItemCategoryId(
-      existing?.menu_category_id != null
-        ? String(existing.menu_category_id)
+    setItemCategoryIds(
+      existing
+        ? existingCatIds
         : categories[0]
-          ? String(categories[0].id)
-          : ''
+          ? [String(categories[0].id)]
+          : []
     );
     setItemType(resolvedType);
     setItemDietary(existing?.dietary_type || 'veg');
+    setItemDietaryOptions(
+      Array.isArray(existing?.dietary_options) ? existing.dietary_options : []
+    );
+    setItemBreakfast(Boolean(existing?.breakfast));
+    setItemLunch(Boolean(existing?.lunch));
+    setItemDinner(Boolean(existing?.dinner));
     setItemPrice(existing?.price != null ? String(existing.price) : '');
     setItemAvailable(existing ? Boolean(existing.is_available) : true);
     setItemImageFile(null);
@@ -387,13 +478,22 @@ export default function MenusClient() {
     const token =
       typeof window !== 'undefined' ? localStorage.getItem(AUTH_TOKEN_KEY) : null;
 
+    const numericCategoryIds = itemCategoryIds
+      .map((id) => Number(id))
+      .filter((id) => Number.isInteger(id) && id > 0);
+
     try {
       const fd = new FormData();
       fd.append('name', itemName);
       fd.append('description', itemDesc);
-      fd.append('menu_category_id', itemCategoryId);
+      fd.append('menu_category_id', numericCategoryIds[0] ? String(numericCategoryIds[0]) : '');
+      fd.append('menu_category_ids', JSON.stringify(numericCategoryIds));
       fd.append('item_type', itemType);
       fd.append('dietary_type', itemDietary);
+      fd.append('dietary_options', JSON.stringify(itemDietaryOptions));
+      fd.append('breakfast', itemBreakfast ? '1' : '0');
+      fd.append('lunch', itemLunch ? '1' : '0');
+      fd.append('dinner', itemDinner ? '1' : '0');
       fd.append('price', itemPrice);
       fd.append('is_available', itemAvailable ? '1' : '0');
       fd.append('addon_ids', JSON.stringify(selectedAddonIds));
@@ -503,7 +603,7 @@ export default function MenusClient() {
   }
 
   async function handleCloneChainCategory(sourceCat: MenuCategory) {
-    if (!selectedBranchId) return;
+    if (!selectedBranchId || clonedChainCategoryIds.has(String(sourceCat.id))) return;
     setSubmitting(true);
     setSubmitLabel('Cloning chain category to branch...');
     setError(null);
@@ -539,7 +639,7 @@ export default function MenusClient() {
   }
 
   async function handleCloneChainItem(sourceItem: MenuItemRecord) {
-    if (!selectedBranchId) return;
+    if (!selectedBranchId || clonedChainItemIds.has(String(sourceItem.id))) return;
     setSubmitting(true);
     setSubmitLabel('Cloning chain item & add-ons to branch...');
     setError(null);
@@ -831,7 +931,7 @@ export default function MenusClient() {
         )}
       </div>
 
-      {/* Clone from Chain Panel when viewing a branch */}
+      {/* Clone from Chain Panel when viewing a branch (Already-cloned items/categories disabled) */}
       {canEdit && !isChainScope && (chainCategories.length > 0 || chainItems.length > 0) && (
         <div className="bg-amber-50/70 border border-amber-200 rounded-3xl p-5 space-y-3">
           <div>
@@ -839,22 +939,30 @@ export default function MenusClient() {
               Clone from Parent Chain Menu
             </h3>
             <p className="text-[11px] text-amber-800">
-              Copy chain categories or dishes (including linked add-ons) into this branch, or create standalone branch items above.
+              Copy chain categories or dishes into this branch. Items already cloned to this branch are disabled.
             </p>
           </div>
 
           {activeTab === 'categories' && chainCategories.length > 0 && (
             <div className="flex flex-wrap gap-2">
-              {chainCategories.map((cc) => (
-                <button
-                  key={cc.id}
-                  type="button"
-                  onClick={() => void handleCloneChainCategory(cc)}
-                  className="px-3 py-1.5 rounded-xl bg-white border border-amber-300 hover:bg-amber-100 text-xs font-bold text-slate-800 cursor-pointer"
-                >
-                  + Clone Category: {cc.name}
-                </button>
-              ))}
+              {chainCategories.map((cc) => {
+                const alreadyCloned = clonedChainCategoryIds.has(String(cc.id));
+                return (
+                  <button
+                    key={cc.id}
+                    type="button"
+                    disabled={alreadyCloned || submitting}
+                    onClick={() => void handleCloneChainCategory(cc)}
+                    className={`px-3 py-1.5 rounded-xl text-xs font-bold border ${
+                      alreadyCloned
+                        ? 'bg-slate-100 border-slate-200 text-slate-400 cursor-not-allowed opacity-70'
+                        : 'bg-white border-amber-300 hover:bg-amber-100 text-slate-800 cursor-pointer'
+                    }`}
+                  >
+                    {alreadyCloned ? `✓ Cloned: ${cc.name}` : `+ Clone Category: ${cc.name}`}
+                  </button>
+                );
+              })}
             </div>
           )}
 
@@ -864,16 +972,26 @@ export default function MenusClient() {
                 .filter((ci) =>
                   activeTab === 'combos' ? ci.item_type === 'combo' : ci.item_type === 'single'
                 )
-                .map((ci) => (
-                  <button
-                    key={ci.id}
-                    type="button"
-                    onClick={() => void handleCloneChainItem(ci)}
-                    className="px-3 py-1.5 rounded-xl bg-white border border-amber-300 hover:bg-amber-100 text-xs font-bold text-slate-800 cursor-pointer"
-                  >
-                    + Clone: {ci.name} ({formatLkr(ci.price)})
-                  </button>
-                ))}
+                .map((ci) => {
+                  const alreadyCloned = clonedChainItemIds.has(String(ci.id));
+                  return (
+                    <button
+                      key={ci.id}
+                      type="button"
+                      disabled={alreadyCloned || submitting}
+                      onClick={() => void handleCloneChainItem(ci)}
+                      className={`px-3 py-1.5 rounded-xl text-xs font-bold border ${
+                        alreadyCloned
+                          ? 'bg-slate-100 border-slate-200 text-slate-400 cursor-not-allowed opacity-70'
+                          : 'bg-white border-amber-300 hover:bg-amber-100 text-slate-800 cursor-pointer'
+                      }`}
+                    >
+                      {alreadyCloned
+                        ? `✓ Already Cloned: ${ci.name}`
+                        : `+ Clone: ${ci.name} (${formatLkr(ci.price)})`}
+                    </button>
+                  );
+                })}
             </div>
           )}
         </div>
@@ -887,6 +1005,7 @@ export default function MenusClient() {
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
           {categories.map((cat) => {
             const bannerUrl = resolveUploadUrl(cat.banner_image);
+            const catOpts = Array.isArray(cat.dietary_options) ? cat.dietary_options : [];
             return (
               <div
                 key={cat.id}
@@ -919,6 +1038,18 @@ export default function MenusClient() {
                     </div>
                     {cat.description && (
                       <p className="text-xs text-slate-600">{cat.description}</p>
+                    )}
+                    {catOpts.length > 0 && (
+                      <div className="flex flex-wrap gap-1 pt-1">
+                        {catOpts.map((opt) => (
+                          <span
+                            key={opt}
+                            className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-green-50 border border-green-200 text-[#0F7626]"
+                          >
+                            {DIETARY_LABEL_MAP.get(opt) || opt}
+                          </span>
+                        ))}
+                      </div>
                     )}
                     {cat.source_chain_category_id && (
                       <span className="inline-block text-[10px] font-bold text-[#0F7626]">
@@ -1007,9 +1138,16 @@ export default function MenusClient() {
             const imgUrl = resolveUploadUrl(item.image);
             const comboBannerUrl =
               item.item_type === 'combo' ? resolveUploadUrl(item.banner_image) : null;
-            const cat = item.menu_category_id
-              ? categoryMap.get(String(item.menu_category_id))
-              : undefined;
+
+            const itemCatIds = getItemCategoryIds(item);
+            const categoryNames = itemCatIds
+              .map((cid) => categoryMap.get(cid)?.name)
+              .filter((n): n is string => Boolean(n));
+
+            const mealTimes = getMealTimes(item);
+            const dietaryOpts = Array.isArray(item.dietary_options)
+              ? item.dietary_options
+              : [];
 
             const linkedAddons =
               item.addons && item.addons.length > 0
@@ -1048,8 +1186,10 @@ export default function MenusClient() {
                       <div className="flex items-start justify-between gap-2">
                         <div>
                           <span className="text-[10px] font-extrabold uppercase text-[#0F7626]">
-                            {cat?.name || 'Uncategorized'} •{' '}
-                            {item.dietary_type === 'non_veg' ? 'Non-Veg' : 'Veg'}
+                            {categoryNames.length > 0
+                              ? categoryNames.join(', ')
+                              : 'Uncategorized'}{' '}
+                            • {item.dietary_type === 'non_veg' ? 'Non-Veg' : 'Veg'}
                             {item.item_type === 'combo' ? ' • COMBO' : ''}
                           </span>
                           <h3 className="text-sm font-extrabold text-slate-900 truncate">
@@ -1065,6 +1205,32 @@ export default function MenusClient() {
                         <p className="text-xs text-slate-600 mt-1 line-clamp-2">
                           {item.description}
                         </p>
+                      )}
+
+                      {mealTimes.length > 0 && (
+                        <div className="flex flex-wrap gap-1 mt-1.5">
+                          {mealTimes.map((mt) => (
+                            <span
+                              key={mt}
+                              className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-sky-50 border border-sky-200 text-sky-800"
+                            >
+                              {mt}
+                            </span>
+                          ))}
+                        </div>
+                      )}
+
+                      {dietaryOpts.length > 0 && (
+                        <div className="flex flex-wrap gap-1 mt-1.5">
+                          {dietaryOpts.map((opt) => (
+                            <span
+                              key={opt}
+                              className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-green-50 border border-green-200 text-[#0F7626]"
+                            >
+                              {DIETARY_LABEL_MAP.get(opt) || opt}
+                            </span>
+                          ))}
+                        </div>
                       )}
 
                       {item.item_type === 'combo' && (item.combo_items?.length ?? 0) > 0 && (
@@ -1130,7 +1296,7 @@ export default function MenusClient() {
         </div>
       )}
 
-      {/* Locked Category Modal (Closes only via X or Cancel) */}
+      {/* Category Modal */}
       {catModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 overflow-y-auto">
           <div className="w-full max-w-lg bg-white rounded-3xl border border-slate-200 shadow-2xl overflow-hidden my-8">
@@ -1188,6 +1354,30 @@ export default function MenusClient() {
                     onChange={(e) => setCatSort(e.target.value)}
                     className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300"
                   />
+                </div>
+              </div>
+
+              <div className="bg-slate-50 border border-slate-200 rounded-2xl p-3 space-y-2">
+                <span className="block font-extrabold text-slate-800">
+                  Dietary Options
+                </span>
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                  {DIETARY_OPTION_CHOICES.map((opt) => (
+                    <label
+                      key={opt.key}
+                      className="inline-flex items-center gap-2 font-semibold text-slate-700 cursor-pointer"
+                    >
+                      <input
+                        type="checkbox"
+                        checked={catDietaryOptions.includes(opt.key)}
+                        onChange={() =>
+                          toggleDietaryOption(catDietaryOptions, setCatDietaryOptions, opt.key)
+                        }
+                        className="w-4 h-4 rounded border-slate-300 text-[#0F7626]"
+                      />
+                      <span>{opt.label}</span>
+                    </label>
+                  ))}
                 </div>
               </div>
 
@@ -1253,7 +1443,7 @@ export default function MenusClient() {
         </div>
       )}
 
-      {/* Locked Dish / Combo Modal (Closes only via X or Cancel; requires >= 2 dishes for combos) */}
+      {/* Dish / Combo Modal */}
       {itemModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 overflow-y-auto">
           <div className="w-full max-w-2xl bg-white rounded-3xl border border-slate-200 shadow-2xl overflow-hidden my-8">
@@ -1285,7 +1475,7 @@ export default function MenusClient() {
                 </div>
               )}
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block font-extrabold text-slate-800 mb-1">
                     Type
@@ -1305,25 +1495,7 @@ export default function MenusClient() {
 
                 <div>
                   <label className="block font-extrabold text-slate-800 mb-1">
-                    Category
-                  </label>
-                  <select
-                    value={itemCategoryId}
-                    onChange={(e) => setItemCategoryId(e.target.value)}
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white"
-                  >
-                    <option value="">Select Category</option>
-                    {categories.map((c) => (
-                      <option key={c.id} value={String(c.id)}>
-                        {c.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block font-extrabold text-slate-800 mb-1">
-                    Dietary
+                    Primary Dietary Type
                   </label>
                   <select
                     value={itemDietary}
@@ -1335,6 +1507,116 @@ export default function MenusClient() {
                     <option value="veg">Veg</option>
                     <option value="non_veg">Non-Veg</option>
                   </select>
+                </div>
+              </div>
+
+              {/* Multiple Categories Selection */}
+              <div className="bg-slate-50 border border-slate-200 rounded-2xl p-3.5 space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="font-extrabold text-slate-800">
+                    Categories ({itemCategoryIds.length} selected)
+                  </span>
+                  {itemCategoryIds.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setItemCategoryIds([])}
+                      className="text-[11px] font-bold text-slate-500 hover:text-slate-800 cursor-pointer"
+                    >
+                      Clear
+                    </button>
+                  )}
+                </div>
+                {categories.length === 0 ? (
+                  <p className="text-[11px] text-slate-500">
+                    No categories available yet. Add a category first.
+                  </p>
+                ) : (
+                  <div className="flex flex-wrap gap-2">
+                    {categories.map((c) => {
+                      const idStr = String(c.id);
+                      const checked = itemCategoryIds.includes(idStr);
+                      return (
+                        <button
+                          key={c.id}
+                          type="button"
+                          onClick={() => toggleCategorySelection(idStr)}
+                          className={`px-3 py-1.5 rounded-xl text-xs font-bold border cursor-pointer ${
+                            checked
+                              ? 'bg-[#0F7626] text-white border-[#0F7626]'
+                              : 'bg-white text-slate-700 border-slate-300'
+                          }`}
+                        >
+                          {checked ? '✓ ' : '+ '}
+                          {c.name}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+
+              {/* Available Meal Times */}
+              <div className="bg-slate-50 border border-slate-200 rounded-2xl p-3.5 space-y-2">
+                <span className="block font-extrabold text-slate-800">
+                  Available Time
+                </span>
+                <div className="flex flex-wrap gap-5">
+                  <label className="inline-flex items-center gap-2 font-bold text-slate-800 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={itemBreakfast}
+                      onChange={(e) => setItemBreakfast(e.target.checked)}
+                      className="w-4 h-4 rounded border-slate-300 text-[#0F7626]"
+                    />
+                    <span>Breakfast</span>
+                  </label>
+                  <label className="inline-flex items-center gap-2 font-bold text-slate-800 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={itemLunch}
+                      onChange={(e) => setItemLunch(e.target.checked)}
+                      className="w-4 h-4 rounded border-slate-300 text-[#0F7626]"
+                    />
+                    <span>Lunch</span>
+                  </label>
+                  <label className="inline-flex items-center gap-2 font-bold text-slate-800 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={itemDinner}
+                      onChange={(e) => setItemDinner(e.target.checked)}
+                      className="w-4 h-4 rounded border-slate-300 text-[#0F7626]"
+                    />
+                    <span>Dinner</span>
+                  </label>
+                </div>
+              </div>
+
+              {/* Multiple Dietary Options */}
+              <div className="bg-slate-50 border border-slate-200 rounded-2xl p-3.5 space-y-2">
+                <span className="block font-extrabold text-slate-800">
+                  Dietary Options ({itemDietaryOptions.length} selected)
+                </span>
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                  {DIETARY_OPTION_CHOICES.map((opt) => (
+                    <label
+                      key={opt.key}
+                      className="inline-flex items-center gap-2 font-semibold text-slate-700 cursor-pointer"
+                    >
+                      <input
+                        type="checkbox"
+                        checked={itemDietaryOptions.includes(opt.key)}
+                        onChange={() =>
+                          toggleDietaryOption(
+                            itemDietaryOptions,
+                            setItemDietaryOptions,
+                            opt.key
+                          )
+                        }
+                        className="w-4 h-4 rounded border-slate-300 text-[#0F7626]"
+                      />
+                      <span>{opt.label}</span>
+                    </label>
+                  ))}
                 </div>
               </div>
 
@@ -1546,7 +1828,7 @@ export default function MenusClient() {
         </div>
       )}
 
-      {/* Locked Add-on Modal (Closes only via X or Cancel) */}
+      {/* Add-on Modal */}
       {addonModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60">
           <div className="w-full max-w-md bg-white rounded-3xl border border-slate-200 shadow-2xl overflow-hidden">

@@ -1,0 +1,69 @@
+{
+  "facilities": [
+    { "key": "parking", "label": "Parking Available", "icon": "car" },
+    { "key": "valet_parking", "label": "Valet Parking", "icon": "key-round" },
+    { "key": "outdoor_seating", "label": "Outdoor Seating", "icon": "trees" },
+    { "key": "private_dining", "label": "Private Dining Room", "icon": "door-closed" },
+    { "key": "wheelchair_access", "label": "Wheelchair Accessible", "icon": "accessibility" },
+    { "key": "prayer_room", "label": "Prayer Room", "icon": "sparkles" },
+    { "key": "smoking_area", "label": "Designated Smoking Area", "icon": "flame" }
+  ],
+  "amenities": [
+    { "key": "free_wifi", "label": "Free Wi-Fi", "icon": "wifi" },
+    { "key": "air_conditioning", "label": "Air Conditioning", "icon": "snowflake" },
+    { "key": "live_music", "label": "Live Music", "icon": "music" },
+    { "key": "family_friendly", "label": "Family & Kids Friendly", "icon": "users" },
+    { "key": "baby_high_chair", "label": "Baby High Chairs", "icon": "baby" },
+    { "key": "ev_charging", "label": "EV Charging Station", "icon": "zap" },
+    { "key": "tv_sports", "label": "TV / Live Sports", "icon": "tv" }
+  ],
+  "payment_methods": [
+    { "key": "cash", "label": "Cash", "icon": "banknote" },
+    { "key": "visa", "label": "VISA", "icon": "credit-card" },
+    { "key": "mastercard", "label": "Mastercard", "icon": "credit-card" },
+    { "key": "amex", "label": "American Express", "icon": "credit-card" },
+    { "key": "qr_pay", "label": "LankaQR / QR Pay", "icon": "qr-code" },
+    { "key": "bank_transfer", "label": "Bank Transfer", "icon": "landmark" },
+    { "key": "apple_google_pay", "label": "Apple Pay / Google Pay", "icon": "smartphone" }
+  ],
+  "dietary_options": [
+    { "key": "vegetarian", "label": "Vegetarian Options", "icon": "leaf" },
+    { "key": "vegan", "label": "Vegan Options", "icon": "sprout" },
+    { "key": "halal", "label": "Halal", "icon": "badge-check" },
+    { "key": "gluten_free", "label": "Gluten-Free Options", "icon": "wheat-off" },
+    { "key": "dairy_free", "label": "Dairy-Free Options", "icon": "milk-off" },
+    { "key": "keto_low_carb", "label": "Keto / Low-Carb", "icon": "flame" }
+  ],
+  "cuisines": [
+    { "key": "sri_lankan", "label": "Sri Lankan", "icon": "utensils" },
+    { "key": "indian", "label": "Indian", "icon": "flame" },
+    { "key": "chinese", "label": "Chinese", "icon": "soup" },
+    { "key": "italian", "label": "Italian", "icon": "pizza" },
+    { "key": "fast_food", "label": "Fast Food & Burgers", "icon": "hamburger" },
+    { "key": "seafood", "label": "Seafood", "icon": "fish" },
+    { "key": "cafe_bakery", "label": "Cafe & Bakery", "icon": "coffee" },
+    { "key": "japanese", "label": "Japanese & Sushi", "icon": "utensils-crossed" },
+    { "key": "arabic_middle_eastern", "label": "Arabic & Middle Eastern", "icon": "moon" },
+    { "key": "desserts_ice_cream", "label": "Desserts & Ice Cream", "icon": "ice-cream" }
+  ],
+  "price_ranges": [
+    { "key": "under_1000", "label": "Under LKR 1,000 per person", "tier_key": "budget", "icon": "wallet" },
+    { "key": "1000_2500", "label": "LKR 1,000 – 2,500 per person", "tier_key": "moderate", "icon": "wallet" },
+    { "key": "1500_4000", "label": "LKR 1,500 – 4,000 per person", "tier_key": "upscale", "icon": "wallet" },
+    { "key": "4000_8000", "label": "LKR 4,000 – 8,000 per person", "tier_key": "fine_dining", "icon": "gem" },
+    { "key": "above_8000", "label": "LKR 8,000+ per person", "tier_key": "fine_dining", "icon": "crown" }
+  ],
+  "price_tiers": [
+    { "key": "budget", "symbol": "$", "label": "Budget Friendly", "icon": "badge-dollar-sign" },
+    { "key": "moderate", "symbol": "$$", "label": "Moderate", "icon": "badge-dollar-sign" },
+    { "key": "upscale", "symbol": "$$$", "label": "Upscale", "icon": "badge-dollar-sign" },
+    { "key": "fine_dining", "symbol": "$$$$", "label": "Fine Dining", "icon": "gem" }
+  ],
+  "social_links": [
+    { "key": "facebook", "label": "Facebook", "icon": "facebook", "placeholder": "https://facebook.com/yourpage" },
+    { "key": "instagram", "label": "Instagram", "icon": "instagram", "placeholder": "https://instagram.com/yourhandle" },
+    { "key": "tiktok", "label": "TikTok", "icon": "video", "placeholder": "https://tiktok.com/@yourhandle" },
+    { "key": "youtube", "label": "YouTube", "icon": "youtube", "placeholder": "https://youtube.com/@yourchannel" },
+    { "key": "x_twitter", "label": "X (Twitter)", "icon": "share-2", "placeholder": "https://x.com/yourhandle" }
+  ]
+}

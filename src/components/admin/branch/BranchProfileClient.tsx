@@ -4,13 +4,16 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { AUTH_TOKEN_KEY, getStoredUser } from '@/lib/auth';
 import type { StoredMerchantSession } from '@/components/admin/AdminDashboardShell';
 import { SubmittingBlurOverlay } from '@/components/admin/ConfirmDialog';
+import { getMasterOptions } from '@/lib/restaurantMasterData';
 import BranchImagesUploader from './BranchImagesUploader';
 import BranchMapPicker from './BranchMapPicker';
+import OptionIcon from './OptionIcon';
 import {
   BranchProfileData,
   BranchSummary,
   CityOption,
   DAYS_OF_WEEK,
+  MasterOptionItem,
   OpeningHoursMap,
   PAYMENT_METHOD_OPTIONS,
 } from './types';
@@ -37,6 +40,19 @@ function requestPositionWithRetry(
   });
 }
 
+function parseInitialCuisines(b: BranchProfileData): string[] {
+  if (Array.isArray(b.cuisines) && b.cuisines.length > 0) {
+    return b.cuisines.map((c) => String(c).trim()).filter(Boolean);
+  }
+  if (b.cuisine_label && String(b.cuisine_label).trim()) {
+    return String(b.cuisine_label)
+      .split(',')
+      .map((c) => c.trim())
+      .filter(Boolean);
+  }
+  return [];
+}
+
 export default function BranchProfileClient() {
   const [roleId, setRoleId] = useState<number>(50);
   const [selectedBranchId, setSelectedBranchId] = useState<string>('');
@@ -45,7 +61,10 @@ export default function BranchProfileClient() {
 
   const [name, setName] = useState<string>('');
   const [code, setCode] = useState<string>('');
-  const [description, setDescription] = useState<string>('');
+  const [selectedCuisines, setSelectedCuisines] = useState<string[]>([]);
+  const [priceRangeLabel, setPriceRangeLabel] = useState<string>('');
+  const [priceTier, setPriceTier] = useState<string>('');
+  const [about, setAbout] = useState<string>('');
   const [cityId, setCityId] = useState<string>('');
   const [city, setCity] = useState<string>('');
   const [address, setAddress] = useState<string>('');
@@ -57,6 +76,8 @@ export default function BranchProfileClient() {
   const [phone, setPhone] = useState<string>('');
   const [email, setEmail] = useState<string>('');
   const [whatsappNumber, setWhatsappNumber] = useState<string>('');
+  const [website, setWebsite] = useState<string>('');
+  const [socialLinks, setSocialLinks] = useState<Record<string, string>>({});
 
   const [openTime, setOpenTime] = useState<string>('08:00');
   const [closeTime, setCloseTime] = useState<string>('22:00');
@@ -72,7 +93,11 @@ export default function BranchProfileClient() {
     null,
   ]);
 
+  const [facilities, setFacilities] = useState<string[]>([]);
+  const [amenities, setAmenities] = useState<string[]>([]);
   const [paymentMethods, setPaymentMethods] = useState<string[]>([]);
+  const [dietaryOptions, setDietaryOptions] = useState<string[]>([]);
+
   const [supportsBooking, setSupportsBooking] = useState<boolean>(true);
   const [supportsPickup, setSupportsPickup] = useState<boolean>(false);
   const [isActive, setIsActive] = useState<boolean>(true);
@@ -94,13 +119,41 @@ export default function BranchProfileClient() {
   const isChainAdmin = roleId === 25 || roleId === 26;
   const canEdit = roleId !== 27;
 
+  const serviceOptions: MasterOptionItem[] = [
+    {
+      key: 'table_booking',
+      label: 'Table Reservations / Booking',
+      icon: 'calendar-check',
+    },
+    {
+      key: 'pickup',
+      label: 'Pickup / Takeaway Orders',
+      icon: 'shopping-bag',
+    },
+  ];
+  const facilityOptions = getMasterOptions('facilities') as MasterOptionItem[];
+  const amenityOptions = getMasterOptions('amenities') as MasterOptionItem[];
+  const dietaryMasterOptions = getMasterOptions('dietary_options') as MasterOptionItem[];
+  const cuisineOptions = getMasterOptions('cuisines') as MasterOptionItem[];
+  const priceRangeOptions = getMasterOptions('price_ranges') as MasterOptionItem[];
+  const priceTierOptions = getMasterOptions('price_tiers') as MasterOptionItem[];
+  const socialOptions = getMasterOptions('social_links') as MasterOptionItem[];
+
+  const selectedServices = [
+    ...(supportsBooking ? ['table_booking'] : []),
+    ...(supportsPickup ? ['pickup'] : []),
+  ];
+
   const hydrateBranch = useCallback((b: BranchProfileData) => {
     const oTime = b.open_time ? b.open_time.slice(0, 5) : '08:00';
     const cTime = b.close_time ? b.close_time.slice(0, 5) : '22:00';
 
     setName(b.name || '');
     setCode(b.code || '');
-    setDescription(b.description || '');
+    setSelectedCuisines(parseInitialCuisines(b));
+    setPriceRangeLabel(b.price_range_label || '');
+    setPriceTier(b.price_tier || '');
+    setAbout(b.about || b.description || '');
     setCityId(b.city_id != null ? String(b.city_id) : '');
     setCity(b.city || '');
     setAddress(b.address || '');
@@ -110,7 +163,11 @@ export default function BranchProfileClient() {
     setGoogleMapsUrl(b.google_maps_url || '');
     setPhone(b.phone || '');
     setEmail(b.email || '');
-    setWhatsappNumber(b.whatsapp_number || '');
+    setWhatsappNumber(b.whatsapp_number || b.whatsapp || '');
+    setWebsite(b.website || '');
+    setSocialLinks(
+      b.social_links && typeof b.social_links === 'object' ? b.social_links : {}
+    );
     setOpenTime(oTime);
     setCloseTime(cTime);
     setOpeningHours(
@@ -125,7 +182,10 @@ export default function BranchProfileClient() {
       b.image_4 || null,
       b.image_5 || null,
     ]);
+    setFacilities(Array.isArray(b.facilities) ? b.facilities : []);
+    setAmenities(Array.isArray(b.amenities) ? b.amenities : []);
     setPaymentMethods(Array.isArray(b.payment_methods) ? b.payment_methods : []);
+    setDietaryOptions(Array.isArray(b.dietary_options) ? b.dietary_options : []);
     setSupportsBooking(Boolean(b.supports_booking));
     setSupportsPickup(Boolean(b.supports_pickup));
     setIsActive(b.is_active !== undefined ? Boolean(b.is_active) : true);
@@ -191,6 +251,25 @@ export default function BranchProfileClient() {
     void fetchBranchProfile();
   }, [fetchBranchProfile]);
 
+  function toggleServiceKey(key: string) {
+    if (!canEdit) return;
+    if (key === 'table_booking') {
+      setSupportsBooking(!supportsBooking);
+    } else if (key === 'pickup') {
+      setSupportsPickup(!supportsPickup);
+    }
+  }
+
+  function toggleKeySelection(
+    setter: React.Dispatch<React.SetStateAction<string[]>>,
+    key: string
+  ) {
+    if (!canEdit) return;
+    setter((prev) =>
+      prev.includes(key) ? prev.filter((item) => item !== key) : [...prev, key]
+    );
+  }
+
   async function handleSaveProfile(e: React.FormEvent) {
     e.preventDefault();
     if (!canEdit) return;
@@ -210,6 +289,8 @@ export default function BranchProfileClient() {
           )}`
         : '');
 
+    const cuisineString = selectedCuisines.join(',');
+
     try {
       const res = await fetch(`${API_URL}/branch-profile`, {
         method: 'PUT',
@@ -222,7 +303,12 @@ export default function BranchProfileClient() {
           branch_id: selectedBranchId ? Number(selectedBranchId) : null,
           name,
           code,
-          description,
+          cuisine_label: cuisineString || null,
+          cuisines: selectedCuisines,
+          price_range_label: priceRangeLabel || null,
+          price_tier: priceTier || null,
+          about,
+          description: about,
           city_id: cityId ? Number(cityId) : null,
           city,
           address,
@@ -232,7 +318,10 @@ export default function BranchProfileClient() {
           google_maps_url: computedMapsUrl,
           phone,
           email,
+          whatsapp: whatsappNumber,
           whatsapp_number: whatsappNumber,
+          website,
+          social_links: socialLinks,
           open_time: openTime,
           close_time: closeTime,
           opening_hours: openingHours,
@@ -241,7 +330,10 @@ export default function BranchProfileClient() {
           image_3: branchImages[2] || null,
           image_4: branchImages[3] || null,
           image_5: branchImages[4] || null,
+          facilities,
+          amenities,
           payment_methods: paymentMethods,
+          dietary_options: dietaryOptions,
           supports_booking: supportsBooking,
           supports_pickup: supportsPickup,
           is_active: isActive,
@@ -318,14 +410,12 @@ export default function BranchProfileClient() {
     try {
       let pos: GeolocationPosition;
       try {
-        // First attempt: fast Wi-Fi/network positioning avoids macOS kCLErrorLocationUnknown
         pos = await requestPositionWithRetry({
           enableHighAccuracy: false,
           timeout: 10000,
           maximumAge: 30000,
         });
       } catch {
-        // Second attempt: fresh lookup with slightly longer window
         pos = await requestPositionWithRetry({
           enableHighAccuracy: true,
           timeout: 15000,
@@ -342,11 +432,11 @@ export default function BranchProfileClient() {
     } catch (err: any) {
       if (err?.code === 1) {
         setError(
-          'Location permission denied. Enable Location Services in macOS/browser settings or click on the map to place the pin.'
+          'Location permission denied. Enable Location Services in browser/OS settings or click on the map to place the pin.'
         );
       } else {
         setError(
-          'CoreLocation could not resolve a current fix (kCLErrorLocationUnknown). Enable Wi-Fi/Location Services in System Settings or click directly on the Google Map below to choose your branch location.'
+          'Could not resolve a current GPS fix. Click directly on the Google Map below to choose your branch location.'
         );
       }
     } finally {
@@ -439,11 +529,12 @@ export default function BranchProfileClient() {
     }
   }
 
-  function togglePaymentMethod(id: string) {
-    if (!canEdit) return;
-    setPaymentMethods((prev) =>
-      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
-    );
+  function handlePriceRangeSelect(nextKey: string) {
+    setPriceRangeLabel(nextKey);
+    const matched = priceRangeOptions.find((item) => item.key === nextKey);
+    if (matched?.tier_key) {
+      setPriceTier(matched.tier_key);
+    }
   }
 
   function toggleDayClosed(day: string) {
@@ -518,7 +609,7 @@ export default function BranchProfileClient() {
             {name || 'Branch Details'}
           </h2>
           <p className="text-xs text-slate-600 mt-1">
-            Manage branch identity, contact &amp; WhatsApp verification, city &amp; Google Map location, opening hours, branch images (1–5), and payment methods.
+            Manage identity, cuisines &amp; pricing, services, facilities, amenities, payment methods, dietary options, social links, opening hours, and photos.
           </p>
         </div>
 
@@ -554,10 +645,10 @@ export default function BranchProfileClient() {
         </div>
       ) : (
         <form onSubmit={handleSaveProfile} className="space-y-6 text-xs">
-          {/* 1. Branch Identity & Services */}
+          {/* 1. Branch Identity, Pricing & Status */}
           <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-2xs space-y-4">
             <h3 className="text-sm font-extrabold text-slate-900">
-              1. Branch Identity &amp; Services
+              1. Branch Identity, Pricing &amp; Status
             </h3>
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -589,60 +680,95 @@ export default function BranchProfileClient() {
                 />
               </div>
 
-              <div className="flex flex-wrap items-end gap-4 pb-1.5">
-                <label className="inline-flex items-center gap-2 font-bold text-slate-800 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    disabled={!canEdit}
-                    checked={supportsBooking}
-                    onChange={(e) => setSupportsBooking(e.target.checked)}
-                    className="rounded border-slate-300"
-                  />
-                  <span>Table Booking</span>
+              <div className="flex items-end">
+                <button
+                  type="button"
+                  disabled={!canEdit}
+                  onClick={() => canEdit && setIsActive((prev) => !prev)}
+                  aria-pressed={isActive}
+                  className={`w-full p-3 rounded-2xl border text-left flex items-center justify-between gap-2 transition cursor-pointer ${
+                    isActive
+                      ? 'border-[#0F7626] bg-green-50/80 text-slate-900'
+                      : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300'
+                  }`}
+                >
+                  <span className="inline-flex items-center gap-2 font-extrabold">
+                    <OptionIcon icon="check-circle-2" fallback="✓" />
+                    <span>{isActive ? 'Active Branch' : 'Inactive Branch'}</span>
+                  </span>
+                  <span
+                    className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-extrabold shrink-0 ${
+                      isActive
+                        ? 'bg-[#0F7626] text-white'
+                        : 'border border-slate-300 text-transparent'
+                    }`}
+                  >
+                    ✓
+                  </span>
+                </button>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">
+                  Price Range
                 </label>
-                <label className="inline-flex items-center gap-2 font-bold text-slate-800 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    disabled={!canEdit}
-                    checked={supportsPickup}
-                    onChange={(e) => setSupportsPickup(e.target.checked)}
-                    className="rounded border-slate-300"
-                  />
-                  <span>Pickup</span>
+                <select
+                  disabled={!canEdit}
+                  value={priceRangeLabel}
+                  onChange={(e) => handlePriceRangeSelect(e.target.value)}
+                  className="w-full px-3.5 py-2 rounded-xl border border-slate-300 bg-white font-semibold text-slate-900"
+                >
+                  <option value="">Select Price Range</option>
+                  {priceRangeOptions.map((item) => (
+                    <option key={item.key} value={item.key}>
+                      {item.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">
+                  Price Tier
                 </label>
-                <label className="inline-flex items-center gap-2 font-bold text-slate-800 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    disabled={!canEdit}
-                    checked={isActive}
-                    onChange={(e) => setIsActive(e.target.checked)}
-                    className="rounded border-slate-300"
-                  />
-                  <span>Active</span>
-                </label>
+                <select
+                  disabled={!canEdit}
+                  value={priceTier}
+                  onChange={(e) => setPriceTier(e.target.value)}
+                  className="w-full px-3.5 py-2 rounded-xl border border-slate-300 bg-white font-semibold text-slate-900"
+                >
+                  <option value="">Select Price Tier</option>
+                  {priceTierOptions.map((item) => (
+                    <option key={item.key} value={item.key}>
+                      {item.symbol} — {item.label}
+                    </option>
+                  ))}
+                </select>
               </div>
             </div>
 
             <div>
               <label className="block font-bold text-slate-700 mb-1">
-                Description
+                About / Description
               </label>
               <textarea
                 rows={3}
                 disabled={!canEdit}
-                value={description}
-                onChange={(e) => setDescription(e.target.value)}
-                placeholder="Branch overview, dining features, parking, or notes..."
+                value={about}
+                onChange={(e) => setAbout(e.target.value)}
+                placeholder="Branch overview, dining features, ambiance, or notes..."
                 className="w-full px-3.5 py-2 rounded-xl border border-slate-300 bg-white text-slate-900"
               />
             </div>
           </div>
 
-          {/* 2. Contact Info & WhatsApp / Email Verification */}
+          {/* 2. Contact Info, Website & Verification */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-2xs space-y-4">
               <h3 className="text-sm font-extrabold text-slate-900">
-                2. Contact Information
+                2. Contact Information &amp; Website
               </h3>
 
               <div>
@@ -683,6 +809,20 @@ export default function BranchProfileClient() {
                   value={whatsappNumber}
                   onChange={(e) => setWhatsappNumber(e.target.value)}
                   placeholder="+94 71 234 5678"
+                  className="w-full px-3.5 py-2 rounded-xl border border-slate-300 bg-white font-semibold text-slate-900"
+                />
+              </div>
+
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">
+                  Website
+                </label>
+                <input
+                  type="text"
+                  disabled={!canEdit}
+                  value={website}
+                  onChange={(e) => setWebsite(e.target.value)}
+                  placeholder="https://example.com"
                   className="w-full px-3.5 py-2 rounded-xl border border-slate-300 bg-white font-semibold text-slate-900"
                 />
               </div>
@@ -1026,43 +1166,264 @@ export default function BranchProfileClient() {
             />
           </div>
 
-          {/* 7. Available Payment Methods */}
-          <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-2xs space-y-4">
-            <h3 className="text-sm font-extrabold text-slate-900">
-              7. Available Payment Methods ({paymentMethods.length} selected)
-            </h3>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
-              {PAYMENT_METHOD_OPTIONS.map((pm) => {
-                const selected = paymentMethods.includes(pm.id);
-                return (
-                  <button
-                    key={pm.id}
-                    type="button"
-                    disabled={!canEdit}
-                    onClick={() => togglePaymentMethod(pm.id)}
-                    className={`p-3.5 rounded-2xl border text-left flex items-center justify-between transition cursor-pointer ${
-                      selected
-                        ? 'border-[#0F7626] bg-green-50/80 text-slate-900'
-                        : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300'
-                    }`}
-                  >
-                    <span className="font-extrabold flex items-center gap-2">
-                      <span>{pm.icon}</span>
-                      <span>{pm.label}</span>
-                    </span>
-                    <span
-                      className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-extrabold ${
+          {/* 7. Services, Cuisines, Facilities, Amenities, Payment Methods & Dietary Options */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-2xs space-y-3 md:col-span-2">
+              <h3 className="text-sm font-extrabold text-slate-900">
+                Services ({selectedServices.length} selected)
+              </h3>
+              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2.5">
+                {serviceOptions.map((item) => {
+                  const selected = selectedServices.includes(item.key);
+                  return (
+                    <button
+                      key={item.key}
+                      type="button"
+                      disabled={!canEdit}
+                      onClick={() => toggleServiceKey(item.key)}
+                      className={`p-3 rounded-2xl border text-left flex items-center justify-between gap-2 transition cursor-pointer ${
                         selected
-                          ? 'bg-[#0F7626] text-white'
-                          : 'border border-slate-300 text-transparent'
+                          ? 'border-[#0F7626] bg-green-50/80 text-slate-900'
+                          : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300'
                       }`}
                     >
-                      ✓
-                    </span>
-                  </button>
-                );
-              })}
+                      <span className="inline-flex items-center gap-2 font-extrabold">
+                        <OptionIcon icon={item.icon} fallback="🍽️" />
+                        <span>{item.label}</span>
+                      </span>
+                      <span
+                        className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-extrabold shrink-0 ${
+                          selected
+                            ? 'bg-[#0F7626] text-white'
+                            : 'border border-slate-300 text-transparent'
+                        }`}
+                      >
+                        ✓
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-2xs space-y-3 md:col-span-2">
+              <h3 className="text-sm font-extrabold text-slate-900">
+                Cuisines ({selectedCuisines.length} selected)
+              </h3>
+              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2.5">
+                {cuisineOptions.map((item) => {
+                  const selected = selectedCuisines.includes(item.key);
+                  return (
+                    <button
+                      key={item.key}
+                      type="button"
+                      disabled={!canEdit}
+                      onClick={() => toggleKeySelection(setSelectedCuisines, item.key)}
+                      className={`p-3 rounded-2xl border text-left flex items-center justify-between gap-2 transition cursor-pointer ${
+                        selected
+                          ? 'border-[#0F7626] bg-green-50/80 text-slate-900'
+                          : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300'
+                      }`}
+                    >
+                      <span className="inline-flex items-center gap-2 font-extrabold">
+                        <OptionIcon icon={item.icon} fallback="🍽️" />
+                        <span>{item.label}</span>
+                      </span>
+                      <span
+                        className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-extrabold shrink-0 ${
+                          selected
+                            ? 'bg-[#0F7626] text-white'
+                            : 'border border-slate-300 text-transparent'
+                        }`}
+                      >
+                        ✓
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-2xs space-y-3">
+              <h3 className="text-sm font-extrabold text-slate-900">
+                Facilities ({facilities.length} selected)
+              </h3>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                {facilityOptions.map((item) => {
+                  const selected = facilities.includes(item.key);
+                  return (
+                    <button
+                      key={item.key}
+                      type="button"
+                      disabled={!canEdit}
+                      onClick={() => toggleKeySelection(setFacilities, item.key)}
+                      className={`p-3 rounded-2xl border text-left flex items-center justify-between gap-2 transition cursor-pointer ${
+                        selected
+                          ? 'border-[#0F7626] bg-green-50/80 text-slate-900'
+                          : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300'
+                      }`}
+                    >
+                      <span className="inline-flex items-center gap-2 font-extrabold">
+                        <OptionIcon icon={item.icon} fallback="🏢" />
+                        <span>{item.label}</span>
+                      </span>
+                      <span
+                        className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-extrabold shrink-0 ${
+                          selected
+                            ? 'bg-[#0F7626] text-white'
+                            : 'border border-slate-300 text-transparent'
+                        }`}
+                      >
+                        ✓
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-2xs space-y-3">
+              <h3 className="text-sm font-extrabold text-slate-900">
+                Amenities ({amenities.length} selected)
+              </h3>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                {amenityOptions.map((item) => {
+                  const selected = amenities.includes(item.key);
+                  return (
+                    <button
+                      key={item.key}
+                      type="button"
+                      disabled={!canEdit}
+                      onClick={() => toggleKeySelection(setAmenities, item.key)}
+                      className={`p-3 rounded-2xl border text-left flex items-center justify-between gap-2 transition cursor-pointer ${
+                        selected
+                          ? 'border-[#0F7626] bg-green-50/80 text-slate-900'
+                          : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300'
+                      }`}
+                    >
+                      <span className="inline-flex items-center gap-2 font-extrabold">
+                        <OptionIcon icon={item.icon} fallback="✨" />
+                        <span>{item.label}</span>
+                      </span>
+                      <span
+                        className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-extrabold shrink-0 ${
+                          selected
+                            ? 'bg-[#0F7626] text-white'
+                            : 'border border-slate-300 text-transparent'
+                        }`}
+                      >
+                        ✓
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-2xs space-y-3">
+              <h3 className="text-sm font-extrabold text-slate-900">
+                Available Payment Methods ({paymentMethods.length} selected)
+              </h3>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                {PAYMENT_METHOD_OPTIONS.map((pm) => {
+                  const selected = paymentMethods.includes(pm.key);
+                  return (
+                    <button
+                      key={pm.key}
+                      type="button"
+                      disabled={!canEdit}
+                      onClick={() => toggleKeySelection(setPaymentMethods, pm.key)}
+                      className={`p-3 rounded-2xl border text-left flex items-center justify-between gap-2 transition cursor-pointer ${
+                        selected
+                          ? 'border-[#0F7626] bg-green-50/80 text-slate-900'
+                          : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300'
+                      }`}
+                    >
+                      <span className="inline-flex items-center gap-2 font-extrabold">
+                        <OptionIcon icon={pm.icon} fallback="💳" />
+                        <span>{pm.label}</span>
+                      </span>
+                      <span
+                        className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-extrabold shrink-0 ${
+                          selected
+                            ? 'bg-[#0F7626] text-white'
+                            : 'border border-slate-300 text-transparent'
+                        }`}
+                      >
+                        ✓
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-2xs space-y-3">
+              <h3 className="text-sm font-extrabold text-slate-900">
+                Dietary Options ({dietaryOptions.length} selected)
+              </h3>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                {dietaryMasterOptions.map((item) => {
+                  const selected = dietaryOptions.includes(item.key);
+                  return (
+                    <button
+                      key={item.key}
+                      type="button"
+                      disabled={!canEdit}
+                      onClick={() => toggleKeySelection(setDietaryOptions, item.key)}
+                      className={`p-3 rounded-2xl border text-left flex items-center justify-between gap-2 transition cursor-pointer ${
+                        selected
+                          ? 'border-[#0F7626] bg-green-50/80 text-slate-900'
+                          : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300'
+                      }`}
+                    >
+                      <span className="inline-flex items-center gap-2 font-extrabold">
+                        <OptionIcon icon={item.icon} fallback="🥗" />
+                        <span>{item.label}</span>
+                      </span>
+                      <span
+                        className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-extrabold shrink-0 ${
+                          selected
+                            ? 'bg-[#0F7626] text-white'
+                            : 'border border-slate-300 text-transparent'
+                        }`}
+                      >
+                        ✓
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+
+          {/* 8. Social Links */}
+          <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-2xs space-y-4">
+            <h3 className="text-sm font-extrabold text-slate-900">
+              8. Social Links
+            </h3>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {socialOptions.map((opt) => (
+                <div key={opt.key}>
+                  <label className="inline-flex items-center gap-1.5 font-bold text-slate-700 mb-1">
+                    <OptionIcon icon={opt.icon} fallback="🔗" />
+                    <span>{opt.label}</span>
+                  </label>
+                  <input
+                    type="url"
+                    disabled={!canEdit}
+                    value={socialLinks[opt.key] || ''}
+                    onChange={(e) =>
+                      setSocialLinks((prev) => ({
+                        ...prev,
+                        [opt.key]: e.target.value,
+                      }))
+                    }
+                    placeholder={opt.placeholder || `https://${opt.key}.com/...`}
+                    className="w-full px-3.5 py-2 rounded-xl border border-slate-300 bg-white font-semibold text-slate-900"
+                  />
+                </div>
+              ))}
             </div>
           </div>
 

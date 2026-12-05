@@ -1,9 +1,11 @@
 'use client';
 
 import React, { useState } from 'react';
+import { getMasterOptions } from '@/lib/restaurantMasterData';
 import DragDropImageZone from './DragDropImageZone';
 import BranchMapPicker from './BranchMapPicker';
-import { CityOption, PAYMENT_METHOD_OPTIONS } from './types';
+import OptionIcon from './OptionIcon';
+import { CityOption, MasterOptionItem, PAYMENT_METHOD_OPTIONS } from './types';
 
 interface BranchGeneralTabProps {
   canEdit: boolean;
@@ -11,6 +13,18 @@ interface BranchGeneralTabProps {
   setName: (v: string) => void;
   description: string;
   setDescription: (v: string) => void;
+  cuisines?: string[];
+  setCuisines?: React.Dispatch<React.SetStateAction<string[]>>;
+  cuisineLabel?: string;
+  setCuisineLabel?: (v: string) => void;
+  priceRangeLabel?: string;
+  setPriceRangeLabel?: (v: string) => void;
+  priceTier?: string;
+  setPriceTier?: (v: string) => void;
+  website?: string;
+  setWebsite?: (v: string) => void;
+  socialLinks?: Record<string, string>;
+  setSocialLinks?: React.Dispatch<React.SetStateAction<Record<string, string>>>;
   supportsBooking: boolean;
   setSupportsBooking: (v: boolean) => void;
   supportsPickup: boolean;
@@ -57,8 +71,14 @@ interface BranchGeneralTabProps {
   setGoogleMapsUrl: (v: string) => void;
   onUseCurrentGps: () => void;
 
+  facilities?: string[];
+  setFacilities?: React.Dispatch<React.SetStateAction<string[]>>;
+  amenities?: string[];
+  setAmenities?: React.Dispatch<React.SetStateAction<string[]>>;
   paymentMethods: string[];
   setPaymentMethods: React.Dispatch<React.SetStateAction<string[]>>;
+  dietaryOptions?: string[];
+  setDietaryOptions?: React.Dispatch<React.SetStateAction<string[]>>;
   onSubmit: (e: React.FormEvent) => void;
 }
 
@@ -69,6 +89,18 @@ export default function BranchGeneralTab(props: BranchGeneralTabProps) {
     setName,
     description,
     setDescription,
+    cuisines,
+    setCuisines,
+    cuisineLabel = '',
+    setCuisineLabel,
+    priceRangeLabel = '',
+    setPriceRangeLabel,
+    priceTier = '',
+    setPriceTier,
+    website = '',
+    setWebsite,
+    socialLinks = {},
+    setSocialLinks,
     supportsBooking,
     setSupportsBooking,
     supportsPickup,
@@ -110,18 +142,83 @@ export default function BranchGeneralTab(props: BranchGeneralTabProps) {
     googleMapsUrl,
     setGoogleMapsUrl,
     onUseCurrentGps,
+    facilities = [],
+    setFacilities,
+    amenities = [],
+    setAmenities,
     paymentMethods,
     setPaymentMethods,
+    dietaryOptions = [],
+    setDietaryOptions,
     onSubmit,
   } = props;
 
   const [openSection, setOpenSection] = useState<string>('identity');
+  const [localCuisines, setLocalCuisines] = useState<string[]>(() =>
+    cuisineLabel
+      ? cuisineLabel
+          .split(',')
+          .map((s) => s.trim())
+          .filter(Boolean)
+      : []
+  );
 
-  function togglePaymentMethod(id: string) {
-    if (!canEdit) return;
-    setPaymentMethods((prev) =>
+  const activeCuisines = cuisines ?? localCuisines;
+  const activeSetCuisines = setCuisines ?? setLocalCuisines;
+
+  const serviceOptions: MasterOptionItem[] = [
+    {
+      key: 'table_booking',
+      label: 'Table Reservations / Booking',
+      icon: 'calendar-check',
+    },
+    {
+      key: 'pickup',
+      label: 'Pickup / Takeaway Orders',
+      icon: 'shopping-bag',
+    },
+  ];
+  const facilityOptions = getMasterOptions('facilities') as MasterOptionItem[];
+  const amenityOptions = getMasterOptions('amenities') as MasterOptionItem[];
+  const dietaryMasterOptions = getMasterOptions('dietary_options') as MasterOptionItem[];
+  const cuisineOptions = getMasterOptions('cuisines') as MasterOptionItem[];
+  const priceRangeOptions = getMasterOptions('price_ranges') as MasterOptionItem[];
+  const priceTierOptions = getMasterOptions('price_tiers') as MasterOptionItem[];
+  const socialOptions = getMasterOptions('social_links') as MasterOptionItem[];
+
+  const selectedServices = [
+    ...(supportsBooking ? ['table_booking'] : []),
+    ...(supportsPickup ? ['pickup'] : []),
+  ];
+
+  function toggleKeyInSetter(
+    setter: React.Dispatch<React.SetStateAction<string[]>> | undefined,
+    id: string
+  ) {
+    if (!canEdit || !setter) return;
+    setter((prev) =>
       prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
     );
+  }
+
+  function toggleCuisineKey(key: string) {
+    if (!canEdit) return;
+    activeSetCuisines((prev) => {
+      const next = prev.includes(key)
+        ? prev.filter((item) => item !== key)
+        : [...prev, key];
+      setCuisineLabel?.(next.join(','));
+      return next;
+    });
+  }
+
+  function toggleServiceKey(key: string) {
+    if (!canEdit) return;
+    if (key === 'table_booking') {
+      setSupportsBooking(!supportsBooking);
+    } else if (key === 'pickup') {
+      setSupportsPickup(!supportsPickup);
+    }
   }
 
   const cleanWaDigits = whatsappNumber.replace(/\D+/g, '');
@@ -133,7 +230,7 @@ export default function BranchGeneralTab(props: BranchGeneralTabProps) {
 
   return (
     <form onSubmit={onSubmit} className="space-y-4 text-xs">
-      {/* Accordion 1: Basic Identity & Service Modes */}
+      {/* Accordion 1: Basic Identity & Pricing */}
       <div className="bg-white rounded-3xl border border-slate-200 shadow-2xs overflow-hidden">
         <button
           type="button"
@@ -142,10 +239,10 @@ export default function BranchGeneralTab(props: BranchGeneralTabProps) {
         >
           <div>
             <h3 className="text-sm font-extrabold text-slate-900">
-              1. Basic Identity &amp; Service Options
+              1. Basic Identity, Pricing &amp; Description
             </h3>
             <p className="text-[11px] text-slate-500">
-              Branch name, description, table reservation &amp; pickup availability
+              Branch name, price tier/range &amp; description
             </p>
           </div>
           <span className="text-slate-500 font-extrabold">
@@ -170,27 +267,47 @@ export default function BranchGeneralTab(props: BranchGeneralTabProps) {
                 />
               </div>
 
-              <div className="flex flex-wrap items-end gap-5 pb-1.5">
-                <label className="inline-flex items-center gap-2 font-bold text-slate-800 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    disabled={!canEdit}
-                    checked={supportsBooking}
-                    onChange={(e) => setSupportsBooking(e.target.checked)}
-                    className="rounded border-slate-300"
-                  />
-                  <span>Table Reservations</span>
-                </label>
-                <label className="inline-flex items-center gap-2 font-bold text-slate-800 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    disabled={!canEdit}
-                    checked={supportsPickup}
-                    onChange={(e) => setSupportsPickup(e.target.checked)}
-                    className="rounded border-slate-300"
-                  />
-                  <span>Pickup Orders</span>
-                </label>
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">Price Range</label>
+                <select
+                  disabled={!canEdit || !setPriceRangeLabel}
+                  value={priceRangeLabel}
+                  onChange={(e) => {
+                    const key = e.target.value;
+                    setPriceRangeLabel?.(key);
+                    const matched = priceRangeOptions.find((item) => item.key === key);
+                    if (matched?.tier_key && setPriceTier) {
+                      setPriceTier(matched.tier_key);
+                    }
+                  }}
+                  className="w-full px-3.5 py-2 rounded-xl border border-slate-300 bg-white font-semibold text-slate-900"
+                >
+                  <option value="">Select Price Range</option>
+                  {priceRangeOptions.map((item) => (
+                    <option key={item.key} value={item.key}>
+                      {item.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">Price Tier</label>
+                <select
+                  disabled={!canEdit || !setPriceTier}
+                  value={priceTier}
+                  onChange={(e) => setPriceTier?.(e.target.value)}
+                  className="w-full px-3.5 py-2 rounded-xl border border-slate-300 bg-white font-semibold text-slate-900"
+                >
+                  <option value="">Select Price Tier</option>
+                  {priceTierOptions.map((item) => (
+                    <option key={item.key} value={item.key}>
+                      {item.symbol} — {item.label}
+                    </option>
+                  ))}
+                </select>
               </div>
             </div>
 
@@ -211,7 +328,7 @@ export default function BranchGeneralTab(props: BranchGeneralTabProps) {
         )}
       </div>
 
-      {/* Accordion 2: Logo, Cover & Gallery (Drag & Drop) */}
+      {/* Accordion 2: Logo, Cover & Gallery */}
       <div className="bg-white rounded-3xl border border-slate-200 shadow-2xs overflow-hidden">
         <button
           type="button"
@@ -295,7 +412,7 @@ export default function BranchGeneralTab(props: BranchGeneralTabProps) {
         )}
       </div>
 
-      {/* Accordion 3: Contact Info & Verification */}
+      {/* Accordion 3: Contact Info, Website, Social Links & Verification */}
       <div className="bg-white rounded-3xl border border-slate-200 shadow-2xs overflow-hidden">
         <button
           type="button"
@@ -304,10 +421,10 @@ export default function BranchGeneralTab(props: BranchGeneralTabProps) {
         >
           <div>
             <h3 className="text-sm font-extrabold text-slate-900">
-              3. Contact Details &amp; WhatsApp / Email Verification
+              3. Contact Details, Social Links &amp; Verification
             </h3>
             <p className="text-[11px] text-slate-500">
-              Phone, official email, WhatsApp number, and OTP verification status
+              Phone, email, WhatsApp, website, social links &amp; OTP verification
             </p>
           </div>
           <span className="text-slate-500 font-extrabold">
@@ -317,7 +434,7 @@ export default function BranchGeneralTab(props: BranchGeneralTabProps) {
 
         {openSection === 'contact' && (
           <div className="p-6 space-y-5 border-t border-slate-200">
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
               <div>
                 <label className="block font-bold text-slate-700 mb-1">
                   Phone Number
@@ -359,10 +476,47 @@ export default function BranchGeneralTab(props: BranchGeneralTabProps) {
                   className="w-full px-3.5 py-2 rounded-xl border border-slate-300 bg-white font-semibold text-slate-900"
                 />
               </div>
+
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">
+                  Website
+                </label>
+                <input
+                  type="text"
+                  disabled={!canEdit || !setWebsite}
+                  value={website}
+                  onChange={(e) => setWebsite?.(e.target.value)}
+                  placeholder="https://example.com"
+                  className="w-full px-3.5 py-2 rounded-xl border border-slate-300 bg-white font-semibold text-slate-900"
+                />
+              </div>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {/* Email Verification */}
+              {socialOptions.map((opt) => (
+                <div key={opt.key}>
+                  <label className="inline-flex items-center gap-1.5 font-bold text-slate-700 mb-1">
+                    <OptionIcon icon={opt.icon} fallback="🔗" />
+                    <span>{opt.label}</span>
+                  </label>
+                  <input
+                    type="url"
+                    disabled={!canEdit || !setSocialLinks}
+                    value={socialLinks[opt.key] || ''}
+                    onChange={(e) =>
+                      setSocialLinks?.((prev) => ({
+                        ...prev,
+                        [opt.key]: e.target.value,
+                      }))
+                    }
+                    placeholder={opt.placeholder || `https://${opt.key}.com/...`}
+                    className="w-full px-3.5 py-2 rounded-xl border border-slate-300 bg-white font-semibold text-slate-900"
+                  />
+                </div>
+              ))}
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-2.5">
                 <div className="flex items-center justify-between">
                   <span className="font-extrabold text-slate-900">Email Verification</span>
@@ -407,7 +561,6 @@ export default function BranchGeneralTab(props: BranchGeneralTabProps) {
                 )}
               </div>
 
-              {/* WhatsApp Verification */}
               <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-2.5">
                 <div className="flex items-center justify-between">
                   <span className="font-extrabold text-slate-900">
@@ -613,7 +766,7 @@ export default function BranchGeneralTab(props: BranchGeneralTabProps) {
         )}
       </div>
 
-      {/* Accordion 5: Available Payment Methods */}
+      {/* Accordion 5: Services, Cuisines, Facilities, Amenities, Payment Methods & Dietary Options */}
       <div className="bg-white rounded-3xl border border-slate-200 shadow-2xs overflow-hidden">
         <button
           type="button"
@@ -622,10 +775,12 @@ export default function BranchGeneralTab(props: BranchGeneralTabProps) {
         >
           <div>
             <h3 className="text-sm font-extrabold text-slate-900">
-              5. Available Payment Methods ({paymentMethods.length} selected)
+              5. Services, Cuisines, Facilities, Amenities, Payment Methods &amp; Dietary Options
             </h3>
             <p className="text-[11px] text-slate-500">
-              Choose payment options accepted at this branch
+              {selectedServices.length} services · {activeCuisines.length} cuisines ·{' '}
+              {facilities.length} facilities · {amenities.length} amenities ·{' '}
+              {paymentMethods.length} payments · {dietaryOptions.length} dietary
             </p>
           </div>
           <span className="text-slate-500 font-extrabold">
@@ -634,38 +789,221 @@ export default function BranchGeneralTab(props: BranchGeneralTabProps) {
         </button>
 
         {openSection === 'payments' && (
-          <div className="p-6 border-t border-slate-200">
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
-              {PAYMENT_METHOD_OPTIONS.map((pm) => {
-                const selected = paymentMethods.includes(pm.id);
-                return (
-                  <button
-                    key={pm.id}
-                    type="button"
-                    disabled={!canEdit}
-                    onClick={() => togglePaymentMethod(pm.id)}
-                    className={`p-3.5 rounded-2xl border text-left flex items-center justify-between transition cursor-pointer ${
-                      selected
-                        ? 'border-[#0F7626] bg-green-50/80 text-slate-900'
-                        : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300'
-                    }`}
-                  >
-                    <span className="font-extrabold flex items-center gap-2">
-                      <span>{pm.icon}</span>
-                      <span>{pm.label}</span>
-                    </span>
-                    <span
-                      className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-extrabold ${
+          <div className="p-6 border-t border-slate-200 space-y-6">
+            <div>
+              <h4 className="font-extrabold text-slate-800 mb-2.5">Services</h4>
+              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2.5">
+                {serviceOptions.map((item) => {
+                  const selected = selectedServices.includes(item.key);
+                  return (
+                    <button
+                      key={item.key}
+                      type="button"
+                      disabled={!canEdit}
+                      onClick={() => toggleServiceKey(item.key)}
+                      className={`p-3 rounded-2xl border text-left flex items-center justify-between gap-2 transition cursor-pointer ${
                         selected
-                          ? 'bg-[#0F7626] text-white'
-                          : 'border border-slate-300 text-transparent'
+                          ? 'border-[#0F7626] bg-green-50/80 text-slate-900'
+                          : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300'
                       }`}
                     >
-                      ✓
-                    </span>
-                  </button>
-                );
-              })}
+                      <span className="inline-flex items-center gap-2 font-extrabold">
+                        <OptionIcon icon={item.icon} fallback="🍽️" />
+                        <span>{item.label}</span>
+                      </span>
+                      <span
+                        className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-extrabold shrink-0 ${
+                          selected
+                            ? 'bg-[#0F7626] text-white'
+                            : 'border border-slate-300 text-transparent'
+                        }`}
+                      >
+                        ✓
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div>
+              <h4 className="font-extrabold text-slate-800 mb-2.5">Cuisines</h4>
+              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2.5">
+                {cuisineOptions.map((item) => {
+                  const selected = activeCuisines.includes(item.key);
+                  return (
+                    <button
+                      key={item.key}
+                      type="button"
+                      disabled={!canEdit}
+                      onClick={() => toggleCuisineKey(item.key)}
+                      className={`p-3 rounded-2xl border text-left flex items-center justify-between gap-2 transition cursor-pointer ${
+                        selected
+                          ? 'border-[#0F7626] bg-green-50/80 text-slate-900'
+                          : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300'
+                      }`}
+                    >
+                      <span className="inline-flex items-center gap-2 font-extrabold">
+                        <OptionIcon icon={item.icon} fallback="🍽️" />
+                        <span>{item.label}</span>
+                      </span>
+                      <span
+                        className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-extrabold shrink-0 ${
+                          selected
+                            ? 'bg-[#0F7626] text-white'
+                            : 'border border-slate-300 text-transparent'
+                        }`}
+                      >
+                        ✓
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div>
+              <h4 className="font-extrabold text-slate-800 mb-2.5">Facilities</h4>
+              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2.5">
+                {facilityOptions.map((item) => {
+                  const selected = facilities.includes(item.key);
+                  return (
+                    <button
+                      key={item.key}
+                      type="button"
+                      disabled={!canEdit}
+                      onClick={() => toggleKeyInSetter(setFacilities, item.key)}
+                      className={`p-3 rounded-2xl border text-left flex items-center justify-between gap-2 transition cursor-pointer ${
+                        selected
+                          ? 'border-[#0F7626] bg-green-50/80 text-slate-900'
+                          : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300'
+                      }`}
+                    >
+                      <span className="inline-flex items-center gap-2 font-extrabold">
+                        <OptionIcon icon={item.icon} fallback="🏢" />
+                        <span>{item.label}</span>
+                      </span>
+                      <span
+                        className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-extrabold shrink-0 ${
+                          selected
+                            ? 'bg-[#0F7626] text-white'
+                            : 'border border-slate-300 text-transparent'
+                        }`}
+                      >
+                        ✓
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div>
+              <h4 className="font-extrabold text-slate-800 mb-2.5">Amenities</h4>
+              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2.5">
+                {amenityOptions.map((item) => {
+                  const selected = amenities.includes(item.key);
+                  return (
+                    <button
+                      key={item.key}
+                      type="button"
+                      disabled={!canEdit}
+                      onClick={() => toggleKeyInSetter(setAmenities, item.key)}
+                      className={`p-3 rounded-2xl border text-left flex items-center justify-between gap-2 transition cursor-pointer ${
+                        selected
+                          ? 'border-[#0F7626] bg-green-50/80 text-slate-900'
+                          : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300'
+                      }`}
+                    >
+                      <span className="inline-flex items-center gap-2 font-extrabold">
+                        <OptionIcon icon={item.icon} fallback="✨" />
+                        <span>{item.label}</span>
+                      </span>
+                      <span
+                        className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-extrabold shrink-0 ${
+                          selected
+                            ? 'bg-[#0F7626] text-white'
+                            : 'border border-slate-300 text-transparent'
+                        }`}
+                      >
+                        ✓
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div>
+              <h4 className="font-extrabold text-slate-800 mb-2.5">Payment Methods</h4>
+              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2.5">
+                {PAYMENT_METHOD_OPTIONS.map((pm) => {
+                  const selected = paymentMethods.includes(pm.key);
+                  return (
+                    <button
+                      key={pm.key}
+                      type="button"
+                      disabled={!canEdit}
+                      onClick={() => toggleKeyInSetter(setPaymentMethods, pm.key)}
+                      className={`p-3 rounded-2xl border text-left flex items-center justify-between gap-2 transition cursor-pointer ${
+                        selected
+                          ? 'border-[#0F7626] bg-green-50/80 text-slate-900'
+                          : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300'
+                      }`}
+                    >
+                      <span className="inline-flex items-center gap-2 font-extrabold">
+                        <OptionIcon icon={pm.icon} fallback="💳" />
+                        <span>{pm.label}</span>
+                      </span>
+                      <span
+                        className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-extrabold shrink-0 ${
+                          selected
+                            ? 'bg-[#0F7626] text-white'
+                            : 'border border-slate-300 text-transparent'
+                        }`}
+                      >
+                        ✓
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div>
+              <h4 className="font-extrabold text-slate-800 mb-2.5">Dietary Options</h4>
+              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2.5">
+                {dietaryMasterOptions.map((item) => {
+                  const selected = dietaryOptions.includes(item.key);
+                  return (
+                    <button
+                      key={item.key}
+                      type="button"
+                      disabled={!canEdit}
+                      onClick={() => toggleKeyInSetter(setDietaryOptions, item.key)}
+                      className={`p-3 rounded-2xl border text-left flex items-center justify-between gap-2 transition cursor-pointer ${
+                        selected
+                          ? 'border-[#0F7626] bg-green-50/80 text-slate-900'
+                          : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300'
+                      }`}
+                    >
+                      <span className="inline-flex items-center gap-2 font-extrabold">
+                        <OptionIcon icon={item.icon} fallback="🥗" />
+                        <span>{item.label}</span>
+                      </span>
+                      <span
+                        className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-extrabold shrink-0 ${
+                          selected
+                            ? 'bg-[#0F7626] text-white'
+                            : 'border border-slate-300 text-transparent'
+                        }`}
+                      >
+                        ✓
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
             </div>
           </div>
         )}

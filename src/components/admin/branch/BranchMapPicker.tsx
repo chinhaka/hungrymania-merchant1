@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useRef } from 'react';
+import { MapPin } from 'lucide-react';
 
 interface BranchMapPickerProps {
   latitude: string;
@@ -105,7 +106,7 @@ export default function BranchMapPicker({
     } else {
       script.addEventListener('load', initMap);
     }
-  }, [canEdit]);
+  }, [canEdit, hasValidCoords, onSelectCoordinates, parsedLat, parsedLng]);
 
   useEffect(() => {
     if (mapInstanceRef.current && markerRef.current && hasValidCoords) {
@@ -125,10 +126,11 @@ export default function BranchMapPicker({
     <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <span className="font-extrabold text-slate-800 block">
-            Choose Location on Google Map
+          <span className="inline-flex items-center gap-1.5 font-extrabold text-slate-800">
+            <MapPin className="w-4 h-4 text-[#0F7626] shrink-0" aria-hidden="true" />
+            <span>Choose Location on Google Map</span>
           </span>
-          <span className="text-[11px] text-slate-500">
+          <span className="text-[11px] text-slate-500 block">
             Click on the map or drag the pin to set latitude, longitude, and Google Maps link.
           </span>
         </div>
@@ -136,9 +138,10 @@ export default function BranchMapPicker({
           <button
             type="button"
             onClick={onUseCurrentGps}
-            className="px-3 py-1.5 rounded-xl border border-slate-300 bg-slate-50 hover:border-[#0F7626] font-extrabold text-slate-800 cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-300 bg-slate-50 hover:border-[#0F7626] font-extrabold text-slate-800 cursor-pointer"
           >
-            📍 Use Current Location
+            <MapPin className="w-3.5 h-3.5 text-[#0F7626] shrink-0" aria-hidden="true" />
+            <span>Use Current Location</span>
           </button>
         )}
       </div>
@@ -165,9 +168,10 @@ export default function BranchMapPicker({
             href={googleMapsUrl}
             target="_blank"
             rel="noreferrer"
-            className="font-extrabold text-[#0F7626] hover:underline"
+            className="inline-flex items-center gap-1 font-extrabold text-[#0F7626] hover:underline"
           >
-            Open Pin in Google Maps ↗
+            <MapPin className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+            <span>Open Pin in Google Maps ↗</span>
           </a>
         </div>
       )}

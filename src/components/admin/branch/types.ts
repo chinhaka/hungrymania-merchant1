@@ -1,3 +1,5 @@
+import { getMasterOptions } from '@/lib/restaurantMasterData';
+
 export interface BranchSummary {
   id: number | string;
   name: string;
@@ -15,6 +17,15 @@ export interface DaySchedule {
 
 export type OpeningHoursMap = Record<string, DaySchedule>;
 
+export interface MasterOptionItem {
+  key: string;
+  label: string;
+  icon?: string;
+  symbol?: string;
+  tier_key?: string;
+  placeholder?: string;
+}
+
 export interface BranchProfileData {
   id: number | string;
   restaurant_id: number | string;
@@ -22,6 +33,11 @@ export interface BranchProfileData {
   city?: string | null;
   name: string;
   code?: string | null;
+  cuisine_label?: string | null;
+  cuisines?: string[];
+  price_range_label?: string | null;
+  price_tier?: string | null;
+  about?: string | null;
   description?: string | null;
   address: string;
   latitude: number | null;
@@ -30,7 +46,10 @@ export interface BranchProfileData {
   google_maps_url?: string | null;
   phone?: string | null;
   email?: string | null;
+  whatsapp?: string | null;
   whatsapp_number?: string | null;
+  website?: string | null;
+  social_links?: Record<string, string> | null;
   open_time?: string | null;
   close_time?: string | null;
   opening_hours?: OpeningHoursMap | null;
@@ -39,7 +58,11 @@ export interface BranchProfileData {
   image_3?: string | null;
   image_4?: string | null;
   image_5?: string | null;
+  services?: string[];
+  facilities?: string[];
+  amenities?: string[];
   payment_methods?: string[];
+  dietary_options?: string[];
   supports_booking: boolean;
   supports_pickup: boolean;
   is_active: boolean;
@@ -58,14 +81,13 @@ export const DAYS_OF_WEEK = [
   'saturday',
 ] as const;
 
-export const PAYMENT_METHOD_OPTIONS = [
-  { id: 'cash', label: 'Cash at Counter', icon: '💵' },
-  { id: 'visa_master', label: 'Visa / Mastercard', icon: '💳' },
-  { id: 'amex', label: 'American Express', icon: '💳' },
-  { id: 'lanka_qr', label: 'LankaQR / Bank QR', icon: '📱' },
-  { id: 'bank_transfer', label: 'Bank Transfer', icon: '🏦' },
-  { id: 'apple_google_pay', label: 'Apple Pay / Google Pay', icon: '📲' },
-];
+export const PAYMENT_METHOD_OPTIONS: MasterOptionItem[] = getMasterOptions(
+  'payment_methods'
+).map((item) => ({
+  key: item.key,
+  label: item.label,
+  icon: item.icon,
+}));
 
 export function resolveBranchImageSrc(path?: string | null): string | null {
   if (!path) return null;
