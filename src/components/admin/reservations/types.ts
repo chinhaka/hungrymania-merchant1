@@ -17,6 +17,7 @@ export interface PaginationMeta {
   to: number | null;
 }
 
+
 export type ReservationStatus =
   | 'pending'
   | 'confirmed'

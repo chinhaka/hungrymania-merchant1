@@ -186,4 +186,6 @@ export default function CustomerProfileModal({
       </div>
     </div>
   );
+  
 }
+
